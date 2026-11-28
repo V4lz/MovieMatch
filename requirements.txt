@@ -1,4 +1,6 @@
-# Agregar aquí las dependencias y versiones para que funcione correctamente el proyecto.
+
+# MovieMatch - Python dependencies
+# Recommended Python version: 3.11
 
 # MongoDB
 pymongo
@@ -10,3 +12,6 @@ cassandra-driver>=3.29,<4
 
 # Dgraph
 pydgraph>=24.1,<25
+
+# ChromaDB
+# Dependencies pending until its implementation is integrated.
