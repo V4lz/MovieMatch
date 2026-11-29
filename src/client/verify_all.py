@@ -71,6 +71,31 @@ finally:
         graph.close()
 
 
+# 4. ChromaDB
+try:
+    from integration import load_chroma
+
+    chroma_client, _, _ = load_chroma()
+
+    plots = chroma_client.get_plot_collection().count()
+    expected = mongo_operations.db.movies.count_documents(
+        {"description": {"$exists": True, "$ne": ""}}
+    )
+
+    if plots != expected:
+        raise RuntimeError(
+            f"{plots} plot embeddings but {expected} titles in MongoDB. "
+            "Run: python -m src.chromadb.cli ingest"
+        )
+
+    results["ChromaDB"] = True
+    print(f"[OK] ChromaDB connection successful ({plots} plot embeddings)")
+
+except Exception as error:
+    results["ChromaDB"] = False
+    print(f"[ERROR] ChromaDB: {error}")
+
+
 # FINAL RESULT
 print("\n================================")
 print(" FINAL RESULTS")
