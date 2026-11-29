@@ -50,6 +50,17 @@ dgraph_module = load_module(
 )
 
 
+# ChromaDB (lazy import: the other scripts do not need chromadb or
+# sentence-transformers installed just to import this file)
+def load_chroma():
+    if str(ROOT) not in sys.path:
+        sys.path.append(str(ROOT))
+
+    from src.chromadb import client, ingest, search
+
+    return client, ingest, search
+
+
 # ============================================================
 # 1. INTEGRATED RATING OPERATION
 # MongoDB + Cassandra + Dgraph
@@ -338,7 +349,7 @@ def record_recommendation_click(
     recommendation_method="collaborative"
 ):
 
-    if recommendation_method != "collaborative":
+    if recommendation_method not in ("collaborative", "semantic"):
         raise ValueError("Invalid recommendation method")
 
     db = mongo_operations.db
@@ -380,3 +391,117 @@ def record_recommendation_click(
         "recommendation_method": recommendation_method,
         "event_id": str(event.event_id)
     }
+
+
+# ============================================================
+# 6. INTEGRATED SEMANTIC RECOMMENDATIONS
+# ChromaDB + MongoDB
+# ============================================================
+
+def get_semantic_recommendations_integrated(
+    user_id,
+    query,
+    genre=None,
+    year_from=None,
+    year_to=None,
+    n_results=3,
+    record_search=True
+):
+
+    db = mongo_operations.db
+
+    if db.users.find_one({"_id": user_id}) is None:
+        raise ValueError(f"User {user_id} does not exist")
+
+    if not query or not query.strip():
+        raise ValueError("Query must not be empty")
+
+    # ChromaDB: semantic search over plot embeddings
+    _, _, chroma_search = load_chroma()
+
+    hits = chroma_search.search_plots(
+        query,
+        n_results=n_results,
+        genre=genre,
+        year_from=year_from,
+        year_to=year_to
+    )
+
+    # Cassandra: record the search
+    if record_search:
+        cluster = cassandra_module.connect()
+
+        try:
+            session = cluster.connect("moviematch")
+
+            try:
+                store = cassandra_module.ActivityStore(session)
+
+                event = cassandra_module.Event.create(
+                    user_id,
+                    "search_submitted",
+                    search_text=query.strip()
+                )
+
+                store.record(event)
+
+            finally:
+                session.shutdown()
+
+        finally:
+            cluster.shutdown()
+
+    if not hits:
+        return []
+
+    # MongoDB: retrieve movie details with the shared IDs
+    movie_ids = [hit["movie_id"] for hit in hits]
+
+    movie_lookup = {
+        movie["_id"]: movie
+        for movie in db.movies.find({"_id": {"$in": movie_ids}})
+    }
+
+    results = []
+
+    for hit in hits:
+        movie = movie_lookup.get(hit["movie_id"])
+
+        if movie is None:
+            continue
+
+        results.append({
+            "movie_id": movie["_id"],
+            "title": movie.get("title"),
+            "similarity": hit["similarity"],
+            "description": movie.get("description"),
+            "genres": movie.get("genres"),
+            "content_type": movie.get("contentType"),
+            "release_year": movie.get("releaseYear"),
+            "director": movie.get("director"),
+            "cast": movie.get("cast"),
+            "language": movie.get("language"),
+            "recommendation_method": "semantic"
+        })
+
+    return results
+
+
+# ============================================================
+# 7. INTEGRATED RAG ASSISTANT
+# ChromaDB + LLM (sources come from MongoDB IDs)
+# ============================================================
+
+def ask_movie_assistant_integrated(user_id, question, genre=None):
+
+    db = mongo_operations.db
+
+    if db.users.find_one({"_id": user_id}) is None:
+        raise ValueError(f"User {user_id} does not exist")
+
+    if not question or not question.strip():
+        raise ValueError("Question must not be empty")
+
+    _, _, chroma_search = load_chroma()
+
+    return chroma_search.ask(question, source="plot", genre=genre)

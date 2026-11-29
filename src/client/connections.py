@@ -21,6 +21,8 @@ class DatabaseConnections:
         self.dgraph_stub = None
         self.dgraph_client = None
 
+        self.chroma_client = None
+
     def connect_mongodb(self):
         uri = os.getenv("MONGODB_URI")
         database = os.getenv("MONGODB_DATABASE")
@@ -73,11 +75,22 @@ class DatabaseConnections:
 
         print("Dgraph connected successfully")
 
+    def connect_chromadb(self):
+        import chromadb
+
+        directory = os.getenv("CHROMA_PERSIST_DIRECTORY", "./data/chroma")
+
+        self.chroma_client = chromadb.PersistentClient(path=directory)
+        self.chroma_client.heartbeat()
+
+        print("ChromaDB connected successfully")
+
     def connect_all(self):
         try:
             self.connect_mongodb()
             self.connect_cassandra()
             self.connect_dgraph()
+            self.connect_chromadb()
 
             print("\nAll database connections are working!")
 
@@ -97,5 +110,7 @@ class DatabaseConnections:
 
         if self.dgraph_stub:
             self.dgraph_stub.close()
+
+        self.chroma_client = None
 
         print("Database connections closed")
