@@ -1,4 +1,3 @@
-
 # MovieMatch
 
 ## Project Overview
@@ -13,6 +12,7 @@ The project uses multiple database technologies to manage different types of inf
 - Record user activity and interactions.
 - Represent relationships between users, movies, and genres.
 - Generate recommendations based on user preferences and relationships.
+- Support semantic searches based on movie plots and reviews.
 - Integrate different database technologies into one system.
 
 ## Database Architecture
@@ -24,7 +24,7 @@ MovieMatch uses four database technologies, each selected according to the type 
 | MongoDB | Stores the main application information, including users, movies, series, favorites, watchlists, and ratings. |
 | Cassandra | Stores user activity and events, such as ratings, searches, views, and interactions with recommendations. |
 | Dgraph | Represents relationships between users, movies, and genres to support graph-based queries and recommendations. |
-| ChromaDB | Planned to store plot and review embeddings to support semantic movie searches. Implementation pending. |
+| ChromaDB | Stores plot and review embeddings to support semantic movie searches. |
 
 ### MongoDB
 
@@ -61,11 +61,16 @@ This database helps MovieMatch generate recommendations based on connections and
 
 ### ChromaDB
 
-ChromaDB is planned as the vector database of MovieMatch.
+ChromaDB is used as the vector database of MovieMatch. It stores embeddings generated from movie plots and reviews, allowing semantic searches based on content meaning rather than only exact keywords.
 
-Its purpose is to store embeddings generated from movie plots and reviews, allowing semantic searches based on content meaning rather than only exact keywords.
+The implementation uses two collections:
 
-**Implementation pending.** This section will be completed once the database model, collections, embeddings, and integration are available.
+- `movie_plot_embeddings`
+- `movie_review_embeddings`
+
+Semantic searches can retrieve titles based on plot descriptions and search through reviews. The system also supports genre and release-year filters for plot searches, as well as rating filters for review searches.
+
+The implementation includes a RAG-based assistant that retrieves relevant fragments and generates responses using the retrieved information, including source references.
 
 ## Database Integration
 
@@ -80,9 +85,10 @@ The main integrated operations include:
 - Adding and removing titles from watchlists.
 - Recording when a user views a title.
 - Retrieving recommendations from Dgraph and completing their information with MongoDB data.
-- Recording when a user clicks on a recommendation.
+- Retrieving semantic recommendations through ChromaDB.
+- Recording searches and recommendation clicks in Cassandra.
 
-MongoDB manages the main application information, Cassandra records user activity, and Dgraph handles graph relationships and recommendations.
+MongoDB manages the main application information, Cassandra records user activity, Dgraph handles graph relationships and recommendations, and ChromaDB supports semantic retrieval.
 
 ## Project Structure
 
@@ -111,7 +117,9 @@ MovieMatch/
 - MongoDB Atlas
 - Apache Cassandra
 - Dgraph
-- ChromaDB (pending implementation)
+- ChromaDB
+- Sentence Transformers
+- Anthropic API
 - Docker and Docker Compose
 - PyMongo
 - Cassandra Python Driver
@@ -174,6 +182,14 @@ docker compose ps
 
 MongoDB is currently configured through MongoDB Atlas.
 
+### 6. Load ChromaDB data
+
+To load movie plots and reviews from MongoDB into ChromaDB, run:
+
+```bash
+python -m src.chromadb.cli ingest
+```
+
 ## Testing
 
 The project includes individual tests for database operations and integration.
@@ -187,7 +203,9 @@ Some of the main testing scripts are:
 - `test_view_integration.py` - Tests title-view activity.
 - `test_recommendations_integration.py` - Tests recommendation retrieval.
 - `test_recommendation_click.py` - Tests recommendation-click events.
-- `verify_all.py` - Checks database connectivity.
+- `test_chroma_search.py` - Tests semantic searches, genre filtering, and catalog consistency between MongoDB and ChromaDB.
+- `test_semantic_integration.py` - Tests semantic recommendation integration with MongoDB and Cassandra.
+- `verify_all.py` - Checks database connectivity and ChromaDB plot embedding consistency.
 
 To verify the database connections, run:
 
@@ -195,8 +213,8 @@ To verify the database connections, run:
 python src/client/verify_all.py
 ```
 
-The connection verification has been successfully executed for MongoDB, Cassandra, and Dgraph.
+The connection verification has been successfully executed for MongoDB, Cassandra, Dgraph, and ChromaDB.
 
-## Pending Implementation
+## Implemented Features
 
-ChromaDB integration is pending. Its implementation and testing will be added once the corresponding development work is completed.
+The project currently includes database operations, graph-based recommendations, semantic searches, database integration, and activity tracking across its four database technologies.
