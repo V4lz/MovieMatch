@@ -14,4 +14,8 @@ cassandra-driver>=3.29,<4
 pydgraph>=24.1,<25
 
 # ChromaDB
-# Dependencies pending until its implementation is integrated.
+chromadb
+sentence-transformers
+transformers
+sentencepiece
+# anthropic   <- solo si LLM_PROVIDER=anthropic (opcional)
