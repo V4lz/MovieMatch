@@ -1,4 +1,3 @@
-
 # MovieMatch - Python dependencies
 # Recommended Python version: 3.11
 
@@ -17,3 +16,6 @@ pydgraph>=24.1,<25
 chromadb
 sentence-transformers
 anthropic
+
+# Testing
+pytest
