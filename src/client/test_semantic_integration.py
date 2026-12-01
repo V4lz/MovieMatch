@@ -4,7 +4,7 @@ Ejecutar:  python src/client/test_semantic_integration.py
 """
 from datetime import datetime, timezone
 
-from integration import (
+from src.client.integration import (
     cassandra_module,
     get_semantic_recommendations_integrated,
     mongo_operations,
@@ -59,3 +59,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

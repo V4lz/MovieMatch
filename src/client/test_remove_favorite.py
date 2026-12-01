@@ -1,5 +1,5 @@
 
-from integration import update_title_list_integrated
+from src.client.integration import update_title_list_integrated
 
 result = update_title_list_integrated(
     user_id="user_001",
@@ -12,3 +12,4 @@ print("\nFavorite removal result:")
 
 for key, value in result.items():
     print(f"{key}: {value}")
+

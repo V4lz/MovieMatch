@@ -1,6 +1,6 @@
 
 from datetime import datetime, timezone
-from connection import db
+from src.mongodb.connection import db
 
 # Fecha actual
 now = datetime.now(timezone.utc)

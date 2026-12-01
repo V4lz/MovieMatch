@@ -1,5 +1,4 @@
-
-from connection import db
+from src.mongodb.connection import db
 
 # 1. USERS VALIDATOR
 users_validator = {

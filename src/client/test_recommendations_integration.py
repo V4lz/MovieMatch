@@ -1,5 +1,5 @@
 
-from integration import get_recommendations_integrated
+from src.client.integration import get_recommendations_integrated
 
 recommendations = get_recommendations_integrated(
     user_id="user_001"
@@ -15,3 +15,4 @@ for movie in recommendations:
     print("Similar users:", movie["similar_user_count"])
     print("Content type:", movie["content_type"])
     print("-" * 40)
+

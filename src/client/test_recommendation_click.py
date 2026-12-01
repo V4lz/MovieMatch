@@ -1,5 +1,5 @@
 
-from integration import record_recommendation_click
+from src.client.integration import record_recommendation_click
 
 result = record_recommendation_click(
     user_id="user_001",
@@ -11,3 +11,4 @@ print("\nRecommendation click result:\n")
 
 for key, value in result.items():
     print(f"{key}: {value}")
+
