@@ -59,13 +59,29 @@ It supports graph queries such as finding similar users, retrieving movie recomm
 
 This database helps MovieMatch generate recommendations based on connections and interactions represented in the graph.
 
+
 ### ChromaDB
 
-ChromaDB is planned as the vector database of MovieMatch.
+ChromaDB stores two collections of embeddings, both generated with `all-MiniLM-L6-v2`
+(384 dimensions) and compared with cosine distance:
 
-Its purpose is to store embeddings generated from movie plots and reviews, allowing semantic searches based on content meaning rather than only exact keywords.
+- `movie_plot_embeddings`: one vector per movie/series description (id = MongoDB `movies._id`).
+- `movie_review_embeddings`: one vector per written review (id = MongoDB `ratings._id`).
 
-**Implementation pending.** This section will be completed once the database model, collections, embeddings, and integration are available.
+Genres are stored as metadata filters, not embedded. A semantic search returns shared movie IDs
+(e.g. `movie_001`, `series_003`) that the client uses to fetch full details from MongoDB.
+RAG: retrieved snippets are passed to a local FLAN-T5-small model (no API key needed; set
+LLM_PROVIDER=anthropic to use Claude instead) and the answer lists its sources. If no snippet is
+within `CHROMA_MAX_DISTANCE`, a fixed "no relevant results" message is returned without calling the LLM.
+
+The vector store is not committed; run once after cloning:
+
+```bash
+python -m src.chromadb.cli ingest
+python -m src.chromadb.cli search "a movie about space exploration" --genre "Sci-Fi"
+python -m src.chromadb.cli search "emotional with a surprising ending" --source review
+python -m src.chromadb.cli ask "Recommend something about human survival in space"
+```
 
 ## Database Integration
 
@@ -197,6 +213,3 @@ python src/client/verify_all.py
 
 The connection verification has been successfully executed for MongoDB, Cassandra, and Dgraph.
 
-## Pending Implementation
-
-ChromaDB integration is pending. Its implementation and testing will be added once the corresponding development work is completed.
