@@ -47,8 +47,10 @@ The tables support retrieving activity by user and month, filtering activity by 
 
 Dgraph represents users, titles, genres, ratings, and follows as graph nodes and relationships. Its queries support similar-user discovery, recommendations, related titles, followed users, and reverse relationships.
 
+
 ### ChromaDB
 
+<<<<<<< HEAD
 ChromaDB stores vector embeddings in two collections:
 
 - `movie_plot_embeddings`
@@ -57,6 +59,28 @@ ChromaDB stores vector embeddings in two collections:
 The collections support semantic retrieval using plot descriptions and reviews. Plot searches also support metadata filters such as genre and release year.
 
 The project contains a RAG assistant implementation. Its end-to-end answer generation and fallback behavior are still subject to final verification; do not treat the RAG workflow as fully validated until that test passes.
+=======
+ChromaDB stores two collections of embeddings, both generated with `all-MiniLM-L6-v2`
+(384 dimensions) and compared with cosine distance:
+
+- `movie_plot_embeddings`: one vector per movie/series description (id = MongoDB `movies._id`).
+- `movie_review_embeddings`: one vector per written review (id = MongoDB `ratings._id`).
+
+Genres are stored as metadata filters, not embedded. A semantic search returns shared movie IDs
+(e.g. `movie_001`, `series_003`) that the client uses to fetch full details from MongoDB.
+RAG: retrieved snippets are passed to a local FLAN-T5-small model (no API key needed; set
+LLM_PROVIDER=anthropic to use Claude instead) and the answer lists its sources. If no snippet is
+within `CHROMA_MAX_DISTANCE`, a fixed "no relevant results" message is returned without calling the LLM.
+
+The vector store is not committed; run once after cloning:
+
+```bash
+python -m src.chromadb.cli ingest
+python -m src.chromadb.cli search "a movie about space exploration" --genre "Sci-Fi"
+python -m src.chromadb.cli search "emotional with a surprising ending" --source review
+python -m src.chromadb.cli ask "Recommend something about human survival in space"
+```
+>>>>>>> prueba-jiahe
 
 ## Database Integration
 
@@ -267,4 +291,7 @@ python -m pytest tests -v --import-mode=importlib
 
 The project test suite was executed successfully with **13 passed**. This result reflects the state of the code and environment at the time of that run; run the command again after making code changes.
 
+<<<<<<< HEAD
 Additional integration and verification scripts are located in `src/client/`, including scripts for imports, favorites, lists, title views, recommendation retrieval, recommendation clicks
+=======
+>>>>>>> prueba-jiahe

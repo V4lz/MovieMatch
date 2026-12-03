@@ -6,6 +6,11 @@ from .ingest import genre_flag
 
 # Distancia coseno (0 = idéntico). Mayor que el umbral => no relevante. AFINAR con pruebas reales.
 MAX_DISTANCE = float(os.getenv("CHROMA_MAX_DISTANCE", "0.65"))
+# Generador del RAG: "local" (FLAN-T5-small, sin API key) o "anthropic" (opcional, requiere ANTHROPIC_API_KEY)
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local").lower()
+LOCAL_LLM_MODEL = os.getenv("LOCAL_LLM_MODEL", "google/flan-t5-small")
+_local_llm = None
+
 NO_RESULT_MESSAGE = (
     "No encontré películas o series relacionadas con tu búsqueda en el catálogo de MovieMatch. "
     "Prueba con otra descripción, género o tema."
@@ -44,21 +49,44 @@ def search_reviews(query, n_results=5, min_rating=None):
     return sorted(best.values(), key=lambda h: h["distance"])
 
 
+def _generate_local(question, hits):
+    """FLAN-T5-small en local: sin claves, sin costo."""
+    global _local_llm
+    if _local_llm is None:
+        from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+        _local_llm = (AutoTokenizer.from_pretrained(LOCAL_LLM_MODEL),
+                      AutoModelForSeq2SeqLM.from_pretrained(LOCAL_LLM_MODEL))
+    tokenizer, model = _local_llm
+    context = " ".join(f"{h.get('title') or h['movie_id']}: {h['snippet']}" for h in hits)
+    prompt = ("Answer the question using only the context. "
+              "If the context does not contain the answer, say you do not know.\n\n"
+              f"Context: {context}\n\nQuestion: {question}\n\nAnswer:")
+    inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=512)
+    output = model.generate(**inputs, max_new_tokens=100)
+    return tokenizer.decode(output[0], skip_special_tokens=True).strip()
+
+
+def _generate_anthropic(question, hits):
+    context = "\n".join(f"[{h['movie_id']}] {h.get('title') or ''}: {h['snippet']}" for h in hits)
+    prompt = (
+        "Eres el asistente de recomendaciones de MovieMatch. Responde SOLO con base en los fragmentos "
+        "siguientes y cita los IDs entre corchetes. Si no alcanzan para responder, di que no hay "
+        f"información suficiente.\n\nFragmentos:\n{context}\n\nPregunta: {question}"
+    )
+    from anthropic import Anthropic
+    msg = Anthropic().messages.create(model=os.getenv("LLM_MODEL", "claude-sonnet-4-6"),
+                                      max_tokens=500, messages=[{"role": "user", "content": prompt}])
+    return msg.content[0].text
+
+
 def ask(query, source="plot", n_results=3, genre=None):
     """RAG: recupera fragmentos, los pasa al LLM y devuelve respuesta + fuentes."""
     hits = search_plots(query, n_results, genre=genre) if source == "plot" else search_reviews(query, n_results)
     if not hits:  # no se llama al LLM
         return {"answer": NO_RESULT_MESSAGE, "sources": []}
 
-    context = "\n".join(f"[{h['movie_id']}] {h.get('title') or ''}: {h['snippet']}" for h in hits)
-    prompt = (
-        "Eres el asistente de recomendaciones de MovieMatch. Responde SOLO con base en los fragmentos "
-        "siguientes y cita los IDs entre corchetes. Si no alcanzan para responder, di que no hay "
-        f"información suficiente.\n\nFragmentos:\n{context}\n\nPregunta: {query}"
-    )
-    from anthropic import Anthropic
-    msg = Anthropic().messages.create(model=os.getenv("LLM_MODEL", "claude-sonnet-4-6"),
-                                      max_tokens=500, messages=[{"role": "user", "content": prompt}])
-    return {"answer": msg.content[0].text,
+    generate = _generate_anthropic if LLM_PROVIDER == "anthropic" else _generate_local
+    return {"answer": generate(query, hits),
+            "llm": "anthropic" if LLM_PROVIDER == "anthropic" else LOCAL_LLM_MODEL,
             "sources": [{"movie_id": h["movie_id"], "title": h.get("title"), "similarity": h["similarity"]}
                         for h in hits]}

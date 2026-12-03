@@ -15,7 +15,13 @@ pydgraph>=24.1,<25
 # ChromaDB
 chromadb
 sentence-transformers
+<<<<<<< HEAD
 anthropic
 
 # Testing
 pytest
+=======
+transformers
+sentencepiece
+# anthropic   <- solo si LLM_PROVIDER=anthropic (opcional)
+>>>>>>> prueba-jiahe
