@@ -1,65 +1,67 @@
+
 # MovieMatch
 
 ## Project Overview
 
-MovieMatch is a movie and series recommendation system that uses four NoSQL database technologies. Each database is responsible for a different type of information and query workload.
+MovieMatch is a movie and series recommendation system designed to help users discover content based on their interests, preferences, and activity.
+
+The project uses multiple database technologies to manage different types of information and support different application requirements. Each database has a specific responsibility within the system.
 
 ## Project Objectives
 
-- Store and manage users, movies, series, favorites, watchlists, and ratings.
-- Record user activity and historical events.
-- Represent relationships between users, titles, and genres.
-- Generate graph-based recommendations.
-- Retrieve semantically similar titles using plot and review information.
-- Coordinate operations across the databases through an integration layer.
+- Store and manage information about users, movies, series, and ratings.
+- Record user activity and interactions.
+- Represent relationships between users, movies, and genres.
+- Generate recommendations based on user preferences and relationships.
+- Integrate different database technologies into one system.
 
 ## Database Architecture
 
-| Database | Responsibility |
+MovieMatch uses four database technologies, each selected according to the type of information it manages.
+
+| Database | Main Purpose |
 |---|---|
-| MongoDB | Main application data: users, movies, series, favorites, watchlists, and ratings. |
-| Cassandra | User activity and historical events, such as ratings, searches, views, and recommendation interactions. |
-| Dgraph | Relationships among users, titles, and genres; graph-based recommendations and relationship queries. |
-| ChromaDB | Vector collections containing embeddings for movie plots and reviews, used for semantic retrieval. |
+| MongoDB | Stores the main application information, including users, movies, series, favorites, watchlists, and ratings. |
+| Cassandra | Stores user activity and events, such as ratings, searches, views, and interactions with recommendations. |
+| Dgraph | Represents relationships between users, movies, and genres to support graph-based queries and recommendations. |
+| ChromaDB | Planned to store plot and review embeddings to support semantic movie searches. Implementation pending. |
 
 ### MongoDB
 
-MongoDB is the main application database. It contains four collections:
+MongoDB is used as the main database of the application. It stores information about users, movies, series, ratings, favorites, and watchlists.
+
+The database contains four main collections:
 
 - `users`
 - `movies`
 - `user_title_lists`
 - `ratings`
 
-The implementation includes JSON Schema validators, indexes, CRUD operations, queries, and aggregation pipelines.
+It also includes validation rules, indexes, queries, and aggregation pipelines to organize and retrieve information efficiently.
 
 ### Cassandra
 
-Cassandra stores user activity. Three tables support the project's access patterns:
+Cassandra is used to store user activity and historical events.
+
+The implementation uses three tables designed for different query patterns:
 
 - `activity_by_user_month`
 - `activity_by_user_month_type`
 - `activity_by_title_day_type`
 
-The tables support retrieving activity by user and month, filtering activity by event type, and retrieving activity for a title on a specific day and event type.
+These tables allow the system to retrieve user activity by month, filter events by type, and consult activity associated with specific titles.
 
 ### Dgraph
 
-Dgraph represents users, titles, genres, ratings, and follows as graph nodes and relationships. Its queries support similar-user discovery, recommendations, related titles, followed users, and reverse relationships.
+Dgraph is used to represent relationships between users, movies, and genres.
+
+It supports graph queries such as finding similar users, retrieving movie recommendations, exploring related titles, and identifying relationships between users.
+
+This database helps MovieMatch generate recommendations based on connections and interactions represented in the graph.
 
 
 ### ChromaDB
 
-<<<<<<< HEAD
-ChromaDB stores vector embeddings in two collections:
-
-- `movie_plot_embeddings`
-- `movie_review_embeddings`
-
-The collections support semantic retrieval using plot descriptions and reviews. Plot searches also support metadata filters such as genre and release year.
-
-The project contains a RAG assistant implementation. Its end-to-end answer generation and fallback behavior are still subject to final verification; do not treat the RAG workflow as fully validated until that test passes.
-=======
 ChromaDB stores two collections of embeddings, both generated with `all-MiniLM-L6-v2`
 (384 dimensions) and compared with cosine distance:
 
@@ -80,19 +82,23 @@ python -m src.chromadb.cli search "a movie about space exploration" --genre "Sci
 python -m src.chromadb.cli search "emotional with a surprising ending" --source review
 python -m src.chromadb.cli ask "Recommend something about human survival in space"
 ```
->>>>>>> prueba-jiahe
 
 ## Database Integration
 
-The integration layer is located in `src/client/`. It coordinates operations across databases, including:
+The project includes an integration layer located in `src/client/`.
 
-- Saving ratings in MongoDB and reflecting rating activity in Cassandra and Dgraph.
-- Adding or removing favorites and watchlist titles.
-- Recording title views and recommendation clicks in Cassandra.
-- Retrieving recommendations from Dgraph and enriching them with title information from MongoDB.
-- Retrieving semantic recommendations from ChromaDB and enriching results with MongoDB data.
+This layer connects the implemented databases and coordinates operations across them.
 
-Operations that write to multiple databases are coordinated by application code; they are not a distributed transaction across all databases.
+The main integrated operations include:
+
+- Saving and updating movie ratings.
+- Adding and removing favorites.
+- Adding and removing titles from watchlists.
+- Recording when a user views a title.
+- Retrieving recommendations from Dgraph and completing their information with MongoDB data.
+- Recording when a user clicks on a recommendation.
+
+MongoDB manages the main application information, Cassandra records user activity, and Dgraph handles graph relationships and recommendations.
 
 ## Project Structure
 
@@ -103,7 +109,6 @@ MovieMatch/
 ├── .env.example
 ├── .gitignore
 ├── docker-compose.yml
-├── explain_queries
 ├── src/
 │   ├── mongodb/
 │   ├── cassandra/
@@ -122,8 +127,7 @@ MovieMatch/
 - MongoDB Atlas
 - Apache Cassandra
 - Dgraph
-- ChromaDB
-- Sentence Transformers
+- ChromaDB (pending implementation)
 - Docker and Docker Compose
 - PyMongo
 - Cassandra Python Driver
@@ -131,8 +135,6 @@ MovieMatch/
 - python-dotenv
 
 ## Installation and Execution
-
-Run the commands below from the project root directory (`MovieMatch/`). The examples use Windows PowerShell where activation commands differ.
 
 ### 1. Clone the repository
 
@@ -147,151 +149,67 @@ cd MovieMatch
 python -m venv .venv
 ```
 
-Windows PowerShell:
+For Windows PowerShell:
 
 ```powershell
 .venv\Scripts\Activate.ps1
 ```
 
-macOS/Linux:
-
-```bash
-source .venv/bin/activate
-```
-
 ### 3. Install dependencies
 
 ```bash
-python -m pip install -r requirements.txt
+pip install -r requirements.txt
 ```
 
 ### 4. Configure environment variables
 
-Create a `.env` file in the project root by copying `.env.example`. Fill in the values for your environment. At minimum, configure:
+Create a `.env` file in the project root using `.env.example` as a reference.
+
+Configure the MongoDB connection:
 
 ```env
 MONGODB_URI=your_mongodb_connection_string
 MONGODB_DATABASE=moviematch
-
-CASSANDRA_HOSTS=localhost
-CASSANDRA_PORT=9042
-CASSANDRA_KEYSPACE=moviematch
-
-DGRAPH_HOST=localhost
-DGRAPH_GRPC_PORT=9080
-
-CHROMA_PERSIST_DIRECTORY=./data/chroma
 ```
 
-MongoDB is configured through MongoDB Atlas. Use your own Atlas connection string. Never commit or share `.env`, because it may contain credentials.
+The connection string must contain your own MongoDB Atlas credentials. Do not share or commit the `.env` file.
 
 ### 5. Start Cassandra and Dgraph
 
-Make sure Docker Desktop is running, then start the services defined in Docker Compose:
+Make sure Docker Desktop is running, then execute:
 
 ```bash
 docker compose up -d cassandra dgraph-zero dgraph-alpha
 ```
 
-Check their status:
+To check the running containers:
 
 ```bash
 docker compose ps
 ```
 
-Wait until Cassandra and Dgraph are ready before continuing. MongoDB Atlas must also be reachable using the connection string in `.env`.
-
-### 6. Initialize MongoDB
-
-Run these commands from the project root, in this order:
-
-```bash
-python -m src.mongodb.create_collections
-python -m src.mongodb.add_catalog
-python -m src.mongodb.sample_data
-python -m src.mongodb.indexes
-python -m src.mongodb.validators
-```
-
-This creates the collections, loads the catalog and sample records, creates indexes, and applies collection validators. The data-loading scripts use upserts for their sample/catalog records, so running them again updates those records rather than creating duplicate IDs.
-
-### 7. Initialize Cassandra
-
-Create the keyspace and tables:
-
-```bash
-python -m src.cassandra.client setup
-```
-
-Load the sample activity events:
-
-```bash
-python -m src.cassandra.client seed
-```
-
-Run the demonstration queries:
-
-```bash
-python -m src.cassandra.client demo
-```
-
-### 8. Initialize Dgraph
-
-Apply the Dgraph schema:
-
-```bash
-python -m src.dgraph.client setup
-```
-
-Load the graph sample data:
-
-```bash
-python -m src.dgraph.client seed
-```
-
-Run the graph demonstration queries:
-
-```bash
-python -m src.dgraph.client demo
-```
-
-The Dgraph seed currently loads a demonstration subset of users and titles, using IDs that correspond to the MongoDB catalog.
-
-### 9. Load ChromaDB
-
-After MongoDB has been populated, create or update the plot and review embeddings:
-
-```bash
-python -m src.chromadb.cli ingest
-```
-
-This ingestion reads movie descriptions and review records from MongoDB and upserts them into the ChromaDB collections. Re-run ingestion after changing the source catalog or reviews if the vector data needs to be refreshed.
-
-Example semantic plot search:
-
-```bash
-python -m src.chromadb.cli search "a science fiction story about simulated reality"
-```
-
-Example search with a genre filter:
-
-```bash
-python -m src.chromadb.cli search "space exploration" --genre "Sci-Fi"
-```
-
-The CLI also exposes `ask`, `get`, and `delete` commands. The RAG `ask` workflow should be considered pending final end-to-end verification.
+MongoDB is currently configured through MongoDB Atlas.
 
 ## Testing
 
-Run the automated test suite from the project root:
+The project includes individual tests for database operations and integration.
+
+Some of the main testing scripts are:
+
+- `test_imports.py` - Verifies that database modules can be imported.
+- `test_integration.py` - Tests rating integration.
+- `test_lists_integration.py` - Tests adding titles to the watchlist.
+- `test_favorites_integration.py` - Tests adding favorites.
+- `test_view_integration.py` - Tests title-view activity.
+- `test_recommendations_integration.py` - Tests recommendation retrieval.
+- `test_recommendation_click.py` - Tests recommendation-click events.
+- `verify_all.py` - Checks database connectivity.
+
+To verify the database connections, run:
 
 ```bash
-python -m pytest tests -v --import-mode=importlib
+python src/client/verify_all.py
 ```
 
-The project test suite was executed successfully with **13 passed**. This result reflects the state of the code and environment at the time of that run; run the command again after making code changes.
+The connection verification has been successfully executed for MongoDB, Cassandra, and Dgraph.
 
-<<<<<<< HEAD
-Additional integration and verification scripts are located in `src/client/`, including scripts for imports, favorites, lists, title views, recommendation retrieval, recommendation clicks
-=======
->>>>>>> prueba-jiahe
